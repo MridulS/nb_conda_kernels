@@ -77,7 +77,8 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest,ubuntu-latest,windows-latest]
-        pyver: ["3.8","3.10","3.12"]
+        pyver: ["3.9","3.12"]
+        solver: ["conda", "mamba", "micromamba"]
     steps:
     - name: Retrieve the source code
       uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
@@ -94,7 +95,7 @@ jobs:
           echo "PACKAGE SUFFIX: $sfx"
           echo "CONDA_ROOT: $CONDA_ROOT"
     - name: Retrieve the build artfiact
-      uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4
+      uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
       with:
         name: package-${{ github.sha }}
         path: conda-bld
@@ -114,6 +115,11 @@ jobs:
         [ 3.12 = ${{ matrix.pyver }} ] && export NBVER=7
         conda create -n testbase -c ./conda-bld nb_conda_kernels python=${{ matrix.pyver }} notebook=$NBVER pytest pytest-cov mock requests
         conda activate testbase
+        solver=${{ matrix.solver }}
+        [ $solver = conda ] || export CONDA_EXE=$(echo $CONDA_EXE | sed -E "s@^(.*/)conda(.*)@\\1${solver}\\2@")
+        [ $solver = mamba ] && export NBCK_NO_ACTIVATE_SCRIPT=yes
+        [ $solver = micromamba ] && export MAMBA_EXE=$CONDA_EXE
+        [ $solver = micromamba ] && export MAMBA_ROOT_PREFIX=$CONDA_ROOT
         python -m nb_conda_kernels list
         python -m pytest -v --cov=nb_conda_kernels tests 2>&1 | tee build.log
         # Because Windows refuses to preserve the error code
@@ -128,7 +134,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Retrieve the artfiact
-      uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4
+      uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
       with:
         name: package-${{ github.sha }}
         path: conda-bld
